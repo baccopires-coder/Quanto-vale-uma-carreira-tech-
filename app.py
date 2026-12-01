@@ -10,6 +10,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+import historico
 import ia
 import motor
 import relatorio
@@ -46,6 +47,7 @@ def rampa(n, h0=262, h1=150, s=56, l=63):
 ESCALA = [[0.0, hexhsl(218, 48, 34)], [0.5, hexhsl(196, 52, 46)], [1.0, hexhsl(168, 58, 60)]]  # azul -> teal
 CORES_CAT = [hexhsl(h, 58, 64) for h in (212, 172, 255, 38, 350, 140, 300)] + ["#94A3B8"]
 PAR = [AZUL, ROXO]  # Brasil x sua região
+COR_ANO = {"2022": "#8C9AC0", "2024": AZUL, "2025": TEAL}  # histórico: um tom por ano
 TOP_AREAS = 5  # quantas áreas priorizar nas telas que seguem o perfil da pessoa
 
 # Grupos de tecnologias (formulário, lacunas, H3), na ordem de motor.BLOCOS
@@ -657,6 +659,11 @@ def get_base_v2():
 
 
 @st.cache_resource
+def get_historico():
+    return historico.carregar_historico(get_base_v2())
+
+
+@st.cache_resource
 def get_geojson():
     local = motor.PASTA / "dados" / "brasil_estados.geojson"
     if local.exists():
@@ -894,7 +901,8 @@ with rodape:
     st.markdown(
         '<div class="sobre"><h2 class="secao">Sobre os dados</h2><div class="sobre-grid">'
         '<div class="sobre-item"><div class="t">Fonte</div><p>Pesquisa State of Data Brasil 2025-2026 '
-        '(Data Hackers + Bain &amp; Company), com os dados abertos no Kaggle.</p></div>'
+        '(Data Hackers + Bain &amp; Company), com os dados abertos no Kaggle. A comparação de salários entre anos usa também as '
+        'edições de 2022 e 2024. Dados sob licença CC BY-NC-SA 4.0.</p></div>'
         '<div class="sobre-item"><div class="t">Quem está na análise</div><p>Pessoas que vivem no Brasil e '
         'trabalham como CLT, PJ, servidor público ou freelancer.</p></div>'
         f'<div class="sobre-item"><div class="t">O que cobre</div><p>{len(base.todas_profissoes)} profissões '
@@ -906,7 +914,8 @@ with rodape:
         '(por exemplo, de R$ 8.001 a R$ 12.000), então usamos o valor do meio de cada faixa. Os gráficos mostram a '
         '<strong>média</strong>: a soma de todos os salários dividida pelo número de respondentes.</p></div>'
         '<div class="sobre-item largo"><div class="t">Limites</div><p>Responderam pessoas voluntárias, a maioria do Sudeste. '
-        'Os dados são do fim de 2025 e do começo de 2026. A pesquisa não pergunta a cidade, então '
+        'O diagnóstico usa os dados do fim de 2025 e do começo de 2026; os salários de 2022 e 2024 aparecem só na comparação entre anos, '
+        'em valores da época (sem correção pela inflação). A pesquisa não pergunta a cidade, então '
         '<strong>não existe dado por capital</strong>, só por região do Brasil.</p></div>'
         '</div></div>',
         unsafe_allow_html=True,
@@ -1724,6 +1733,49 @@ with sec2:
             fig.update_traces(line=dict(color=TEAL, width=4), marker=dict(size=11, color=AMBAR),
                               hovertemplate="%{customdata[0]}<extra></extra>")
             mostrar(fig, "Salário médio por tempo de experiência")
+
+    # ---- Evolução 2022 → 2025 (usa os mesmos filtros de público do app; sem seletor de ano) ----
+    hist = get_historico()
+    anos_hist = sorted(hist.ano.unique())
+    if len(anos_hist) >= 2:
+        st.markdown('<div class="ct">Como os salários mudaram de 2022 a 2025</div>', unsafe_allow_html=True)
+        st.caption(
+            "Mesma pesquisa (State of Data Brasil), mesmas regras de seleção e o mesmo valor do meio de cada faixa em todos os anos. "
+            "Os valores são os da época, sem correção pela inflação, então R$ 1.000 em 2022 compram mais do que em 2025. "
+            f"Só aparecem recortes com {MIN_N} respondentes ou mais em cada ano."
+        )
+        h1, h2 = st.columns(2)
+        with h1:
+            hs = historico.media_por(hist[hist.senioridade.isin(historico.NIVEIS_COMPARAVEIS)], "senioridade")
+            hs["senioridade"] = pd.Categorical(hs.senioridade, historico.NIVEIS_COMPARAVEIS, ordered=True)
+            hs = hs.sort_values(["senioridade", "ano"])
+            hs["hover"] = [
+                quebra_hover(f"Em {x.ano}, quem está no nível {x.senioridade} ganha, em média, {moeda(x.media)} por mês ({resp(x.n)}).")
+                for x in hs.itertuples()
+            ]
+            hs["ano"] = hs.ano.astype(str)
+            fig = px.bar(hs, x="senioridade", y="media", color="ano", barmode="group", color_discrete_map=COR_ANO,
+                         custom_data=["hover"], labels={"media": "Salário médio (R$/mês)", "senioridade": "", "ano": "Ano"})
+            fig.update_traces(hovertemplate="%{customdata[0]}<extra></extra>")
+            mostrar(fig, "Salário médio por senioridade, em cada ano")
+        with h2:
+            hg = historico.media_por(hist, "grupo")
+            hg["hover"] = [
+                quebra_hover(f"Em {x.ano}, no grupo {x.grupo}, a média é {moeda(x.media)} por mês ({resp(x.n)}).")
+                for x in hg.itertuples()
+            ]
+            hg["ano"] = hg.ano.astype(str)
+            ordem_g = hg[hg.ano == hg.ano.max()].sort_values("media").grupo.tolist()
+            fig = px.bar(hg, x="media", y="grupo", color="ano", barmode="group", orientation="h",
+                         color_discrete_map=COR_ANO, category_orders={"grupo": ordem_g},
+                         custom_data=["hover"], labels={"media": "Salário médio (R$/mês)", "grupo": "", "ano": "Ano"})
+            fig.update_traces(hovertemplate="%{customdata[0]}<extra></extra>")
+            fig.update_layout(height=460)
+            mostrar(fig, "Salário médio por grupo de profissões, em cada ano")
+        st.caption(
+            "Especialista/Staff+ só existe na pesquisa de 2025, por isso não entra na comparação por senioridade. "
+            "Quem se declara em cargo de gestão e não informa senioridade aparece no grupo Gestão e Liderança."
+        )
 
     st.caption("Para proteger a privacidade (LGPD), mostramos só resultados somados, nunca as respostas de cada pessoa.")
 

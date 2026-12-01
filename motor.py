@@ -204,7 +204,9 @@ def ranking(base: Base, hab_usuario, interesse="Sem preferência", nivel=None, e
             # Antes, qualquer perfil sênior pontuava ~36% em todos os cargos de gestão e engolia o topo do ranking.
             quer_gestao = bonus > 0 or nivel == "Gestão/Liderança"
             base_lider = 0.55 if eh_lider else 0.15
-            adequacao = 0.65 * base_lider + 0.35 * bonus if quer_gestao else 0.10
+            # Sem tecnologias marcadas e sem querer gestão, ninguém pontua: gestão não pode ficar à frente por um piso de 0,10.
+            piso = 0.10 if meu else 0.0
+            adequacao = 0.65 * base_lider + 0.35 * bonus if quer_gestao else piso
             cobertura = 0.0
         else:
             f = base.freq.loc[cargo]

@@ -107,6 +107,8 @@ Esta é uma leitura exploratória: mostra o que aparece nos dados, **não prova 
 - **State of Data Brasil 2025-2026**, pesquisa anual da comunidade Data Hackers com a Bain & Company: <https://www.bain.com/pt-br/insights/state-of-data-2025/>
 - Dados abertos no Kaggle, publicados pela organização Data Hackers (dataset State of Data 2025-2026).
 - Arquivo usado: CSV da pesquisa, guardado em `dados/`.
+- Histórico (só para a comparação de salários no painel geral): State of Data 2022 e 2024, também dos dados abertos da Data Hackers, guardados em `dados_historico/`.
+- **Licença dos dados:** a pesquisa State of Data (Data Hackers em parceria com a Bain & Company) é publicada sob a licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Este projeto é educacional e sem fins comerciais. Os dados foram adaptados (filtros, padronização dos nomes de cargo e conversão das faixas salariais em valor médio), e o material derivado dos dados segue a mesma licença.
 - Divulgação dos microdados: Data Hackers News.
 - Mapa dos estados (painel geral): GeoJSON do repositório `click_that_hood`, baixado da internet.
 
@@ -149,11 +151,13 @@ profissão e as tecnologias/práticas de cada respondente (linguagens, bancos de
 |---|---|
 | `app.py` | Interface (Streamlit): abertura, formulário, resultado, painel geral e hipóteses, em três camadas que se sobrepõem ao rolar |
 | `motor.py` | Carrega e trata o CSV; calcula ranking de áreas, diagnóstico do radar, salários e hipóteses (pandas, **sem IA**) |
+| `historico.py` | Carrega as pesquisas de 2022 e 2024 com as mesmas regras do `motor.py` e calcula a média salarial por ano (pandas, **sem IA**) |
 | `relatorio.py` | Gera o PDF do diagnóstico (reportlab, gráficos desenhados direto no PDF; só formata números já calculados) |
 | `ia.py` | Claude conduz a entrevista e **explica** números já calculados. Ele nunca vê os microdados |
 | `requirements.txt` | Dependências |
 | `.streamlit/config.toml` | Tema escuro fixo (este arquivo **vai** para o GitHub; o `secrets.toml` **não**) |
-| `dados/` | CSV da pesquisa (o app lê daqui) |
+| `dados/` | CSV da pesquisa 2025-2026 (o app lê daqui; **deixe só este CSV na pasta**) |
+| `dados_historico/` | CSVs de 2022 e 2024, usados só pela seção de evolução dos salários |
 
 ### Fluxo da aplicação
 
@@ -259,7 +263,8 @@ pontuavam alto em todos os cargos de gestão e dominavam o topo.
 - **Amostra voluntária e autodeclarada**, concentrada no Sudeste (cerca de 62% das respostas; o Norte tem poucas): não representa todo o mercado.
 - **Salário em faixas:** usamos o ponto médio, o que suaviza extremos.
 - **Sem dado por cidade:** a pesquisa só informa macrorregião, então **não existe dado por capital**.
-- **Dados de fim de 2025 e começo de 2026**, sem atualização contínua.
+- **Dados de fim de 2025 e começo de 2026**, sem atualização contínua. As edições de 2022 e 2024 entram só na comparação de salários entre anos.
+- **Comparação entre anos:** os valores são nominais (sem correção pela inflação) e as pessoas que respondem mudam a cada edição, então a comparação é entre grupos, não acompanha as mesmas pessoas. A senioridade Especialista/Staff+ só existe em 2025 e fica fora dessa comparação.
 - **Cargos de gestão** não respondem ao bloco de ferramentas técnicas, então a afinidade deles é menos precisa.
 - **Recortes pequenos:** ao cruzar cargo, nível e região, muitos grupos ficam com poucas respostas. Só aparecem com pelo menos 20 respondentes; abaixo disso o app sinaliza que é apenas uma pista.
 - **Dados ausentes:** parte dos respondentes não informou salário, e gestores não têm cargo técnico e nível preenchidos como os demais.
@@ -330,11 +335,13 @@ Depois, cada `git push` atualiza o app sozinho (de alguns segundos a poucos minu
 - Textos do painel e das hipóteses reescritos para quem está começando, com a conclusão de cada hipótese calculada dos dados.
 - Gráficos ajustados para telas estreitas (rótulos quebrados em linhas, faixas salariais curtas).
 - **Origem:** o projeto começou como um dashboard de salários por senioridade, região e cargo (versão inicial, link na seção 1) e evoluiu para o recomendador de carreira com diagnóstico e entrevista por IA.
+- **Evolução dos salários de 2022 a 2025** no fim do painel geral, com média por senioridade e por grupo de profissões em cada ano. Os valores são nominais (sem correção pela inflação) e o diagnóstico continua usando só 2025-2026.
 - **Baixar meu diagnóstico em PDF** no topo do resultado: o arquivo segue a profissão selecionada no diagnóstico e inclui a análise personalizada.
 
 ### Próximos passos
 
 - [ ] Atualizar a base quando novas edições da pesquisa State of Data forem publicadas.
+- [ ] Corrigir os salários de 2022 e 2024 pela inflação (IPCA) na comparação entre anos.
 - [ ] Criar testes automatizados para as funções do `motor.py` (ranking, afinidade e hipóteses).
 - [ ] Automatizar a ingestão e o tratamento dos dados em um pipeline reprodutível, separado da interface.
 - [ ] Publicar uma versão com a camada de IA ativa, com controle de custo e limite de uso.
