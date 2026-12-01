@@ -2,15 +2,17 @@
 
 Usa as MESMAS regras do motor.py (vive no Brasil, vínculo CLT/PJ/servidor/freelancer, cargo da lista,
 faixa -> ponto médio, sem cargo técnico = Gestão/Liderança), para os números de 2025 do histórico
-serem idênticos aos do resto do app. Os CSVs de 2022 e 2024 ficam em dados_historico/ (NÃO em dados/:
+serem idênticos aos do resto do app. Os CSVs de 2022 e 2024 ficam em dados_historico/ (aceita também com acento, e nomes com espaço ou _; NÃO em dados/:
 o motor.carregar_base() lê o primeiro CSV que achar em dados/).
 Valores NOMINAIS: não corrigidos pela inflação.
 """
+import re
+import unicodedata
+
 import pandas as pd
 
 import motor
 
-PASTA_HIST = motor.PASTA / "dados_historico"
 ARQUIVOS = {  # ano -> trecho único do nome do arquivo
     2022: "State_of_data_2022",
     2024: "State_of_Data_2024",
@@ -38,8 +40,26 @@ CARGO_2022 = {
 COLUNAS = ["ano", "regiao", "cargo", "grupo", "senioridade", "faixa_salarial", "salario"]
 
 
+def _norm(txt):
+    """Minúsculas, sem acento, sem espaço/_/-: 'dados_histórico' e 'dados historico' viram a mesma chave."""
+    t = unicodedata.normalize("NFKD", str(txt)).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "", t)
+
+
+def _pasta():
+    """Acha a pasta dos CSVs antigos mesmo se o nome vier com acento (dados_histórico)."""
+    for p in motor.PASTA.iterdir():
+        if p.is_dir() and _norm(p.name) == "dadoshistorico":
+            return p
+    return None
+
+
 def _arquivo(ano):
-    achados = [p for p in PASTA_HIST.glob("*.csv") if ARQUIVOS[ano].lower() in p.name.lower()]
+    pasta = _pasta()
+    if pasta is None:
+        return None
+    chave = _norm(ARQUIVOS[ano])
+    achados = sorted(p for p in pasta.glob("*.csv") if chave in _norm(p.name))
     return achados[0] if achados else None
 
 
